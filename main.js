@@ -75,12 +75,17 @@ function brickPhone(soft) {
 }
 
 // ---------- final grade: fisheye, film curve, grain ----------
-const Grade = { uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFish: { value: 0 }, uAsp: { value: 1 }, uExp: { value: 1.25 } },
+const Grade = { uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFish: { value: 0 }, uAsp: { value: 1 }, uExp: { value: 1.25 }, uPx: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uT, uFish, uAsp, uExp;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uT, uFish, uAsp, uExp; uniform vec2 uPx;
+  float lum(vec3 c){ c = min(c, vec3(2.)); return dot(c / (c + .6), vec3(.3, .59, .11)); }
+  // edge smoothing for the light mode, which renders without multisampling
+  vec3 smooth4(vec2 u){ vec3 m = texture2D(tDiffuse, u).rgb; float a = lum(texture2D(tDiffuse, u + vec2(-1., -1.) * uPx).rgb), b = lum(texture2D(tDiffuse, u + vec2(1., -1.) * uPx).rgb), c = lum(texture2D(tDiffuse, u + vec2(-1., 1.) * uPx).rgb), d = lum(texture2D(tDiffuse, u + vec2(1., 1.) * uPx).rgb), k = lum(m);
+    float lo = min(k, min(min(a, b), min(c, d))), hi = max(k, max(max(a, b), max(c, d))); if (hi - lo < .05) return m; vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float r = max((a + b + c + d) * .03, .008); g = clamp(g / (min(abs(g.x), abs(g.y)) + r), -6., 6.) * uPx;
+    vec3 p = .5 * (texture2D(tDiffuse, u - g / 6.).rgb + texture2D(tDiffuse, u + g / 6.).rgb), q = p * .5 + .25 * (texture2D(tDiffuse, u - g * .5).rgb + texture2D(tDiffuse, u + g * .5).rgb); float l = lum(q); return l < lo || l > hi ? p : q; }
   vec3 film(vec3 x){ x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
   void main(){ vec2 p = (vUv - .5) * 2.; vec2 a = vec2(max(uAsp, 1.), max(1. / uAsp, 1.)); float r2 = dot(p * a / length(a), p * a / length(a)); float k = uFish * .62; vec2 q = p * (1. + k * r2) / (1. + k); vec2 ca = p * r2 * (.0016 + uFish * .0045);
-    vec3 c = vec3(texture2D(tDiffuse, q * .5 + .5 + ca).r, texture2D(tDiffuse, q * .5 + .5).g, texture2D(tDiffuse, q * .5 + .5 - ca).b);
+    ${low ? 'vec3 c = smooth4(q * .5 + .5); if (r2 > .35) { float e = smoothstep(.35, .8, r2); c.r = mix(c.r, texture2D(tDiffuse, q * .5 + .5 + ca).r, e); c.b = mix(c.b, texture2D(tDiffuse, q * .5 + .5 - ca).b, e); }' : 'vec3 c = vec3(texture2D(tDiffuse, q * .5 + .5 + ca).r, texture2D(tDiffuse, q * .5 + .5).g, texture2D(tDiffuse, q * .5 + .5 - ca).b);'}
     c *= uExp * (1. - (.30 + uFish * .35) * smoothstep(.25, 1.05, r2)); c = film(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.10); c = mix(c, c * vec3(.93, .98, 1.10), (1. - smoothstep(0., .22, l)) * .55);
     c = pow(c, vec3(1. / 2.2)); float n = fract(sin(dot(gl_FragCoord.xy + fract(uT) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - .5; c += n * (.034 - .018 * l); gl_FragColor = vec4(c, 1.); }` };
 
@@ -115,7 +120,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .72, 1.05); comp.addPass(bloom); const grade = new ShaderPass(Grade); comp.addPass(grade);
   const refl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), rCam = new THREE.PerspectiveCamera(); rCam.layers.set(0);
   city.U.tRefl.value = refl.texture; let ratio = Math.min(devicePixelRatio || 1, low ? 1 : 1.6);
-  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(ratio, Math.min(devicePixelRatio || 1, 1))); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); if (low) bloom.setSize(w * ratio * .5, h * ratio * .5); const k = (low ? .34 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; };
+  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(ratio, Math.min(devicePixelRatio || 1, 1))); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); if (low) bloom.setSize(w * ratio * .5, h * ratio * .5); const k = (low ? .34 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; grade.uniforms.uPx.value.set(1 / (w * ratio), 1 / (h * ratio)); };
   addEventListener('resize', size); size();
 
   // mirrored view of the scene for the wet street
