@@ -20,7 +20,7 @@ export class Traffic {
       for (const sd of [1, -1]) for (let z = 17; z < P - 15; z += 6.1) if (R() < .5 && Math.abs(z - 20) > 6 && !(i === 0 && j === 0 && sd < 0 && z < 40)) pk[R() < .12 ? 0 : 1].push([i * P + sd * 6.95, 0, j * P + z, sd > 0 ? Math.PI : 0, 1]);
       for (const sd of [1, -1]) for (let x = 21; x < P - 19; x += 6.3) if (R() < .34) pk[1].push([i * P + x, 0, j * P + sd * 4.02, sd > 0 ? Math.PI / 2 : -Math.PI / 2, 1]);
     }
-    this.parked = pk.map((l, k) => { const s = new Swarm(this.meshes[k][1].geometry, this.meshes[k][1].material, l, this.low ? 80 : 130, 0); s.mesh.receiveShadow = s.mesh.castShadow = true; s.mesh.renderOrder = 1; scene.add(s.mesh); return s; }); this.lot = pk.flat();
+    this.parked = pk.map((l, k) => { const s = new Swarm(this.meshes[k][1].geometry, this.meshes[k][1].material, l, this.low ? 58 : 130, this.low ? 1 : 0); s.mesh.receiveShadow = s.mesh.castShadow = true; s.mesh.renderOrder = 1; scene.add(s.mesh); return s; }); this.lot = pk.flat();
     for (let i = 0; i < count; i++) this.cars.push({ k: R() < .55 ? 0 : 1, tint: R() * TINT.length | 0, x: 1e9, z: 1e9, v: 6, vm: 7 + R() * 4, honk: 0 });
     // lamps on the cars and the pools they throw on the road
     const n = (count + 2) * 4, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -54,7 +54,7 @@ export class Traffic {
       let b = block(pl); for (let i = 0; i < people.length && b > 4; i++) b = Math.min(b, block(people[i])); if (b < 99) { room = Math.min(room, Math.max(0, b - 4.1)); c.wait = (c.wait || 0) + dt; if (c.wait > 1.2 && c.honk < t && b < 7) { c.honk = t + 3 + this.R() * 5; if (!honked) { honked = true; onHonk(c); } } } else c.wait = 0;
       const want = Math.min(c.vm, room < .4 ? 0 : Math.sqrt(2 * 3.4 * room)); c.brake = want < c.v - .15 || c.v < .3; c.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - c.v)); if (c.v < .02) c.v = 0;
       if (c.ave) { c.z += c.v * c.dir * dt; c.r = c.dir > 0 ? 0 : Math.PI; } else { c.x += c.v * c.dir * dt; c.r = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-      const cd = Math.hypot(c.x - cam.x, c.z - cam.z); list[c.k][cd < (this.low ? 14 : 30) ? 0 : 1].push(c); n = this.lamps(c, pos, col, n); this.lay(c, M, w++);
+      const cd = Math.hypot(c.x - cam.x, c.z - cam.z); list[c.k][cd < (this.low ? 9 : 30) ? 0 : 1].push(c); n = this.lamps(c, pos, col, n); this.lay(c, M, w++);
     }
     this.started = true; if (this.hero) { list[1][0].push(this.hero); n = this.lamps(this.hero, pos, col, n); this.lay(this.hero, M, w++); }
     this.meshes.forEach((ls, k) => ls.forEach((im, l) => { list[k][l].forEach((c, i) => { M.makeRotationY(c.r).setPosition(c.x, 0, c.z); im.setMatrixAt(i, M); im.setColorAt(i, k ? TINT[c.tint] : TINT[0]); }); im.count = list[k][l].length; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; }));

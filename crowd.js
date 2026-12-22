@@ -55,7 +55,7 @@ export class Crowd {
         const geo = new THREE.BufferGeometry(), s = meshOf(g).geometry; for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) geo.setAttribute(a, s.attributes[a]); geo.setIndex(s.index);
         const cap = i === 0 ? 14 : count, im = new THREE.InstancedMesh(geo, i ? matLo : mat, cap);
         geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); geo.setAttribute('aHue', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
-        im.customDepthMaterial = depth; im.castShadow = i < 2; im.receiveShadow = i < 2; im.frustumCulled = false; im.count = 0; if (i === 0) im.layers.set(0); scene.add(im); return im;
+        im.customDepthMaterial = depth; im.castShadow = i < (tier === 'low' ? 1 : 2); im.receiveShadow = i < 2; im.frustumCulled = false; im.count = 0; if (i === 0) im.layers.set(0); scene.add(im); return im;
       });
       return { ...B, lods };
     });
@@ -106,7 +106,7 @@ export class Crowd {
       const rate = q.clip === 'walk' ? Math.max(.5, q.v / 1.45) : q.clip === 'run' ? q.v / 4.1 : 1; q.f += dt * FPS * rate; q.pf += dt * FPS; q.bl = Math.max(0, q.bl - dt * 5);
       // draw list, by distance to the camera; skip what is behind it
       const cx = q.x - cam.x, cz = q.z - cam.z, cd = Math.hypot(cx, cz); if (cd < 1.5 || (cx * cam.fx + cz * cam.fz < -2.5 && cd > 5)) continue;   // nobody stands in the lens
-      const lo = this.tier === 'low'; draw[q.k][cd < (lo ? 4 : 8) ? 0 : cd < (lo ? 15 : 34) ? 1 : 2].push(q);
+      const lo = this.tier === 'low'; draw[q.k][cd < (lo ? 3.5 : 8) ? 0 : cd < (lo ? 11 : 34) ? 1 : 2].push(q);
     }
     this.first = false;
     const m = new THREE.Matrix4();

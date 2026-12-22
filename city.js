@@ -336,11 +336,13 @@ export function buildCity(scene, tex, tier) {
   const plain = () => { const m = new THREE.MeshLambertMaterial(V); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${AMB};`); }; return m; }, low = tier === 'low';
   const mats = { solid: low ? plain() : new THREE.MeshStandardMaterial({ ...V, roughness: .72, metalness: 0 }), metal: low ? plain() : new THREE.MeshStandardMaterial({ ...V, roughness: .34, metalness: .55 }), glow: new THREE.MeshBasicMaterial({ ...V, fog: true }) };
   const range = { lampPost: 230, trafficLight: 170, waterTower: 260, rooftopClutter: 200, fireEscapeUnit: 95, acUnit: 60, scaffoldShed: 110, streetTree: 120, subwayEntrance: 90 };
+  // light mode: shorter reach, and only the glowing parts show up in the wet street
+  const near_ = { lampPost: 105, trafficLight: 90, waterTower: 125, rooftopClutter: 60, fireEscapeUnit: 42, acUnit: 26, scaffoldShed: 50, streetTree: 46, subwayEntrance: 50 };
   const swarms = [];
   for (const key of Object.keys(items)) {
-    const m = key.match(/^(\D+)(\d?)$/), geo = PROPS[m[1]](m[1] === 'subwayEntrance' ? { flat: true } : m[2] === '' ? undefined : +m[2] + 3), R = (range[m[1]] || 62) * (tier === 'low' ? .7 : 1);
+    const m = key.match(/^(\D+)(\d?)$/), geo = PROPS[m[1]](m[1] === 'subwayEntrance' ? { flat: true } : m[2] === '' ? undefined : +m[2] + 3), R = low ? near_[m[1]] || 34 : range[m[1]] || 62;
     if (m[1] === 'trafficLight') city.lampDefs = geo.lamps;
-    for (const part of ['solid', 'metal', 'glow']) if (geo[part]) { const big = R > 150 * (tier === 'low' ? .7 : 1) || part === 'glow'; const s = new Swarm(geo[part], mats[part], items[key], R, big ? 0 : 1); if (part !== 'glow' && R < 120) s.mesh.castShadow = true; if (part !== 'glow') s.mesh.receiveShadow = !low; s.mesh.renderOrder = 2; scene.add(s.mesh); swarms.push(s); }
+    for (const part of ['solid', 'metal', 'glow']) if (geo[part]) { const big = (!low && R > 150) || part === 'glow'; const s = new Swarm(geo[part], mats[part], items[key], low && part === 'glow' ? R * 1.5 : R, big ? 0 : 1); if (part !== 'glow' && R < 120 && !low) s.mesh.castShadow = true; if (part !== 'glow') s.mesh.receiveShadow = !low; s.mesh.renderOrder = 2; scene.add(s.mesh); swarms.push(s); }
   }
 
   // ---------- billboards ----------

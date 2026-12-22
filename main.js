@@ -204,7 +204,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
     sound.beat(playing && !!dance); if (flashT > 0) flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3.2); if (playing) hud(dt);
   }
   renderer.shadowMap.autoUpdate = false; let frame = 0;
-  function draw() { renderer.info.reset(); frame++; if (!low || frame % 2) mirror(); renderer.shadowMap.needsUpdate = !low || frame % 2 === 0 || frame < 4; comp.render(); }
+  function draw() { renderer.info.reset(); frame++; if (!low || frame % 3 === 0 || frame < 4) mirror(); renderer.shadowMap.needsUpdate = !low || frame % 3 === 1 || frame < 4; comp.render(); }
 
   // everything shiny reflects the square, photographed once from the middle of the avenue
   sim(1 / 60); city.update(duck.x, duck.z, T, signalPhase(T), true);
@@ -223,8 +223,8 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
     const dt = Math.min(.05, (ms - prev) / 1000 || .016); acc += ms - prev; prev = ms; cnt++; sim(dt); draw();
     if (warm < 8) { warm++; cnt = acc = 0; return; }                // the first frames only compile shaders
     if (cnt >= 30 || acc > 900) {
-      const avg = acc / cnt, top = Math.min(devicePixelRatio || 1, low ? 1 : 1.6), floor = low ? .5 : .7; cnt = acc = 0; if (avg > 1500) return;
-      if (avg > 30 && ratio > floor) { ratio = Math.max(floor, ratio * clamp(Math.sqrt(27 / avg), .6, .93)); size(); drops++; }
+      const avg = acc / cnt, top = Math.min(devicePixelRatio || 1, low ? 1 : 1.6), floor = .7; cnt = acc = 0; if (avg > 1500) return;
+      if (avg > 34 && ratio > floor) { ratio = Math.max(floor, ratio * clamp(Math.sqrt(27 / avg), .6, .93)); size(); drops++; }
       else if (avg > 45 && !low && ratio <= floor && !q0.get('q')) store.set('duk-tier', 'low');       // next visit starts light
       else if (avg < 15 && ratio < top && drops < 4) { ratio = Math.min(top, ratio * 1.12); size(); }
     }
