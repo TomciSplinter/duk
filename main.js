@@ -23,7 +23,7 @@ const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k,
 
 installCityLight(tier);
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!self.QC_TEST });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x2a190f, .0062);
 const cam = new THREE.PerspectiveCamera(58, 1, .12, 1400); cam.layers.enable(1); cam.layers.enable(2);
 
@@ -121,7 +121,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   // mirrored view of the scene for the wet street
   const plane = new THREE.Plane(), cp = new THREE.Vector4(), qv = new THREE.Vector4(), nrm = new THREE.Vector3(0, 1, 0), f3 = new THREE.Vector3();
   function mirror() {
-    const e = cam.matrixWorld.elements; f3.set(-e[8], -e[9], -e[10]); rCam.position.set(cam.position.x, -cam.position.y, cam.position.z); rCam.up.set(e[4], -e[5], e[6]); rCam.lookAt(rCam.position.x + f3.x, rCam.position.y - f3.y, rCam.position.z + f3.z); rCam.near = cam.near; rCam.far = 420; rCam.updateMatrixWorld(); rCam.projectionMatrix.copy(cam.projectionMatrix);
+    const e = cam.matrixWorld.elements; f3.set(-e[8], -e[9], -e[10]); rCam.position.set(cam.position.x, -cam.position.y, cam.position.z); rCam.up.set(e[4], -e[5], e[6]); rCam.lookAt(rCam.position.x + f3.x, rCam.position.y - f3.y, rCam.position.z + f3.z); rCam.near = cam.near; rCam.far = low ? 150 : 420; rCam.updateMatrixWorld(); rCam.projectionMatrix.copy(cam.projectionMatrix);
     city.U.reflMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(rCam.projectionMatrix).multiply(rCam.matrixWorldInverse);
     plane.setFromNormalAndCoplanarPoint(nrm, f3.set(0, .01, 0)).applyMatrix4(rCam.matrixWorldInverse); cp.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant); const pm = rCam.projectionMatrix.elements;
     qv.set((Math.sign(cp.x) + pm[8]) / pm[0], (Math.sign(cp.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]); cp.multiplyScalar(2 / cp.dot(qv)); pm[2] = cp.x; pm[6] = cp.y; pm[10] = cp.z + 1; pm[14] = cp.w;

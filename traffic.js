@@ -13,14 +13,14 @@ const TINT = [0xffffff, 0xffffff, 0x9fb3d6, 0xd6a29a, 0xf2efe6, 0x8fa694].map(h 
 export class Traffic {
   constructor(scene, cars, count, tier, soft) {
     const R = this.R = rng(9); this.cars = []; this.low = tier === 'low';
-    this.meshes = cars.map(c => [c.near, c.far].map((g, l) => { const s = []; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) s.push(o); }); const o = s[0], geo = o.geometry.clone().applyMatrix4(o.matrixWorld); c.near.mat ||= o.material; const m = c.near.mat; m.envMapIntensity = 1.5; if (!m.roughnessMap) { m.roughness = .34; m.metalness = .12; } const im = new THREE.InstancedMesh(geo, m, count + 4); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array((count + 4) * 3).fill(1), 3); im.frustumCulled = false; im.castShadow = l === 0; im.receiveShadow = true; im.count = 0; scene.add(im); return im; }));
+    this.meshes = cars.map(c => [c.near, c.far].map((g, l) => { const s = []; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) s.push(o); }); const o = s[0], geo = o.geometry.clone().applyMatrix4(o.matrixWorld); c.near.mat ||= o.material; const m = c.near.mat; m.envMapIntensity = 1.5; if (!m.roughnessMap) { m.roughness = .34; m.metalness = .12; } const im = new THREE.InstancedMesh(geo, m, count + 4); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array((count + 4) * 3).fill(1), 3); im.frustumCulled = false; im.castShadow = l === 0; im.receiveShadow = true; im.count = 0; im.renderOrder = 1; scene.add(im); return im; }));
     // parked cars, one list for the repeating city
     const pk = [[], []];
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       for (const sd of [1, -1]) for (let z = 17; z < P - 15; z += 6.1) if (R() < .5 && Math.abs(z - 20) > 6 && !(i === 0 && j === 0 && sd < 0 && z < 40)) pk[R() < .12 ? 0 : 1].push([i * P + sd * 6.95, 0, j * P + z, sd > 0 ? Math.PI : 0, 1]);
       for (const sd of [1, -1]) for (let x = 21; x < P - 19; x += 6.3) if (R() < .34) pk[1].push([i * P + x, 0, j * P + sd * 4.02, sd > 0 ? Math.PI / 2 : -Math.PI / 2, 1]);
     }
-    this.parked = pk.map((l, k) => { const s = new Swarm(this.meshes[k][1].geometry, this.meshes[k][1].material, l, this.low ? 80 : 130, 0); s.mesh.receiveShadow = s.mesh.castShadow = true; scene.add(s.mesh); return s; }); this.lot = pk.flat();
+    this.parked = pk.map((l, k) => { const s = new Swarm(this.meshes[k][1].geometry, this.meshes[k][1].material, l, this.low ? 80 : 130, 0); s.mesh.receiveShadow = s.mesh.castShadow = true; s.mesh.renderOrder = 1; scene.add(s.mesh); return s; }); this.lot = pk.flat();
     for (let i = 0; i < count; i++) this.cars.push({ k: R() < .55 ? 0 : 1, tint: R() * TINT.length | 0, x: 1e9, z: 1e9, v: 6, vm: 7 + R() * 4, honk: 0 });
     // lamps on the cars and the pools they throw on the road
     const n = (count + 2) * 4, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));

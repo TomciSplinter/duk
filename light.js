@@ -42,8 +42,8 @@ vec3 cShopCol(float s, float k){
   mat3 wV = mat3(viewMatrix);
   vec2 cC = round(wP.xz / ${P}.0);
   vec2 cL = wP.xz - cC * ${P}.0;
-  // street lamps on both sides of the nearest avenue and the nearest street
-  for (int r = 0; r < 2; r++) {
+  // street lamps on both sides of the nearest avenue and the nearest street; nothing above the lamp heads is lit by them
+  if (wP.y < 8.3) for (int r = 0; r < 2; r++) {
     float across = r == 0 ? cL.x : cL.y;
     if (abs(across) > 34.) continue;
     float along = r == 0 ? wP.z : wP.x;
@@ -88,7 +88,7 @@ vec3 cShopCol(float s, float k){
   // the giant screens round the square at (0,0)
   vec2 q = wP.xz - round(wP.xz / ${L}.0) * ${L}.0;
   float tsq = 1. - smoothstep(30., 95., length(q));
-  if (tsq > 0.) {
+  if (tsq > 0. && wP.y < 60.) {
     for (int i = 0; i < 4; i++) {
       vec3 lp = i == 0 ? vec3(13., 15., -26.) : i == 1 ? vec3(-13., 15., -26.) : i == 2 ? vec3(13., 15., 26.) : vec3(-13., 15., 26.);
       vec3 lc = i == 0 ? vec3(1., .42, .10) : i == 1 ? vec3(.12, .26, 1.) : i == 2 ? vec3(1., .10, .48) : vec3(1., .82, .55);

@@ -32,8 +32,11 @@ function layerArray(images, size, srgb) {
   t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 
-function buildingMaterial(maps, packs) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, envMapIntensity: 1 });
+// The light mode swaps the physically based materials of the big static surfaces for plain diffuse ones.
+// AMB stands in for the sky and street glow that the environment map adds in the full version.
+const AMB = 'vec3(.36, .27, .23)';
+function buildingMaterial(maps, packs, low) {
+  const m = low ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, envMapIntensity: 1 });
   m.onBeforeCompile = s => {
     s.uniforms.cMap = { value: maps }; s.uniforms.cPack = { value: packs };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aB; attribute vec3 aT; varying vec2 vU; varying vec4 vB; varying vec3 vT;')
@@ -63,7 +66,7 @@ function buildingMaterial(maps, packs) {
         float dt = max(dot(T, T), dot(B, B)); float sc = dt == 0. ? 0. : inversesqrt(dt);
         normal = normalize(T * (n2.x * sc) + B * (n2.y * sc) + normal);
       }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lit;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lit;' + (low ? `totalEmissiveRadiance += diffuseColor.rgb * ${AMB} + cGl * vec3(.012, .013, .018);` : ''));
   };
   return m;
 }
@@ -252,7 +255,7 @@ export class Swarm {
 // ---------- the wet street ----------
 function streetMaterial(tex, U, walk, low) {
   const taps = low ? 1 : 3;
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: walk ? .55 : .35 });
+  const m = low ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: walk ? .55 : .35 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { tAsp: { value: tex.asphalt }, tWalk: { value: tex.walk }, tNoi: { value: tex.noise } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying vec4 vR; uniform mat4 reflMat;')
@@ -302,6 +305,7 @@ function streetMaterial(tex, U, walk, low) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(wR, ${walk ? '.34' : '.30'}, 1.);`)
       .replace('#include <normal_fragment_maps>', `{ vec4 na = texture2D(tNoi, g / .42); vec2 b = (na.rg - .48) * mix(.55, .0, pud) + hN; float up = step(.5, abs((vec4(normal, 0.) * viewMatrix).y));
         normal = normalize(normal + up * mat3(viewMatrix) * vec3(b.x, 0., b.y) * (1. - smoothstep(18., 60., length(vViewPosition)) * .8)); }`)
+      .replace('#include <emissivemap_fragment>', low ? `totalEmissiveRadiance += diffuseColor.rgb * ${AMB} * .6;` : '')
       .replace('#include <opaque_fragment>', `{
         vec3 V = normalize(cameraPosition - vG); float nv = clamp(V.y, 0., 1.); float fr = .035 + .965 * pow(1. - nv, 4.2);
         vec2 uvR = vR.xy / vR.w + hN * vec2(.55, 1.4) * (.35 + 3. / (3. + vR.w));
@@ -324,18 +328,19 @@ export function buildCity(scene, tex, tier) {
   const U = { reflMat: { value: new THREE.Matrix4() }, tRefl: { value: null }, uTime: { value: 0 }, uRain: { value: 1 } };
   tex.noise = noiseTexture();
   const size = tier === 'low' ? 512 : 1024;
-  const facMat = buildingMaterial(layerArray([...tex.layers, neonSheet(size)], size, true), layerArray([...tex.packs, flatPack(size)], size, false));
+  const facMat = buildingMaterial(layerArray([...tex.layers, neonSheet(size)], size, true), layerArray([...tex.packs, flatPack(size)], size, false), tier === 'low');
   const blocks = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = new THREE.Mesh(buildBlock(i, j), facMat); m.userData.o = [i * P, j * P]; m.userData.c = [i * P + P / 2, j * P + P / 2]; scene.add(m); blocks.push(m); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = new THREE.Mesh(buildBlock(i, j), facMat); m.userData.o = [i * P, j * P]; m.userData.c = [i * P + P / 2, j * P + P / 2]; m.renderOrder = 3; scene.add(m); blocks.push(m); }
 
   const V = { vertexColors: true };
-  const mats = { solid: new THREE.MeshStandardMaterial({ ...V, roughness: .72, metalness: 0 }), metal: new THREE.MeshStandardMaterial({ ...V, roughness: .34, metalness: .55 }), glow: new THREE.MeshBasicMaterial({ ...V, fog: true }) };
+  const plain = () => { const m = new THREE.MeshLambertMaterial(V); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${AMB};`); }; return m; }, low = tier === 'low';
+  const mats = { solid: low ? plain() : new THREE.MeshStandardMaterial({ ...V, roughness: .72, metalness: 0 }), metal: low ? plain() : new THREE.MeshStandardMaterial({ ...V, roughness: .34, metalness: .55 }), glow: new THREE.MeshBasicMaterial({ ...V, fog: true }) };
   const range = { lampPost: 230, trafficLight: 170, waterTower: 260, rooftopClutter: 200, fireEscapeUnit: 95, acUnit: 60, scaffoldShed: 110, streetTree: 120, subwayEntrance: 90 };
   const swarms = [];
   for (const key of Object.keys(items)) {
     const m = key.match(/^(\D+)(\d?)$/), geo = PROPS[m[1]](m[1] === 'subwayEntrance' ? { flat: true } : m[2] === '' ? undefined : +m[2] + 3), R = (range[m[1]] || 62) * (tier === 'low' ? .7 : 1);
     if (m[1] === 'trafficLight') city.lampDefs = geo.lamps;
-    for (const part of ['solid', 'metal', 'glow']) if (geo[part]) { const big = R > 150 * (tier === 'low' ? .7 : 1) || part === 'glow'; const s = new Swarm(geo[part], mats[part], items[key], R, big ? 0 : 1); if (part !== 'glow' && R < 120) s.mesh.castShadow = true; if (part !== 'glow') s.mesh.receiveShadow = true; scene.add(s.mesh); swarms.push(s); }
+    for (const part of ['solid', 'metal', 'glow']) if (geo[part]) { const big = R > 150 * (tier === 'low' ? .7 : 1) || part === 'glow'; const s = new Swarm(geo[part], mats[part], items[key], R, big ? 0 : 1); if (part !== 'glow' && R < 120) s.mesh.castShadow = true; if (part !== 'glow') s.mesh.receiveShadow = !low; s.mesh.renderOrder = 2; scene.add(s.mesh); swarms.push(s); }
   }
 
   // ---------- billboards ----------
@@ -357,8 +362,8 @@ export function buildCity(scene, tex, tier) {
 
   // ---------- ground ----------
   const roadG = new THREE.PlaneGeometry(640, 640, 32, 32); roadG.rotateX(-Math.PI / 2);
-  const road = new THREE.Mesh(roadG, streetMaterial(tex, U, false, tier === 'low')); road.receiveShadow = true; road.layers.set(2); scene.add(road);
-  const slabs = new THREE.InstancedMesh(slabGeometry(), streetMaterial(tex, U, true, tier === 'low'), 64); slabs.receiveShadow = true; slabs.frustumCulled = false; slabs.layers.set(2); scene.add(slabs);
+  const road = new THREE.Mesh(roadG, streetMaterial(tex, U, false, tier === 'low')); road.receiveShadow = true; road.layers.set(2); road.renderOrder = 4; scene.add(road);
+  const slabs = new THREE.InstancedMesh(slabGeometry(), streetMaterial(tex, U, true, tier === 'low'), 64); slabs.receiveShadow = true; slabs.frustumCulled = false; slabs.layers.set(2); slabs.renderOrder = 4; scene.add(slabs);
 
   // ---------- lamp halos and signal lenses ----------
   const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [.08, .55], [.22, .2], [.5, .055], [1, 0]].forEach(([o, a]) => r.addColorStop(o, `rgba(255,255,255,${a})`)); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
@@ -380,7 +385,7 @@ export function buildCity(scene, tex, tier) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { tN: { value: tex.noise }, uTime: U.uTime },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vD; uniform sampler2D tN; uniform float uTime; void main(){ float h = max(vD.y, 0.); vec3 c = mix(vec3(.105, .064, .040), vec3(.014, .017, .034), pow(h, .42)); vec2 q = vD.xz / (h + .22); float cl = texture2D(tN, q * .10 + uTime * .0012).r * .65 + texture2D(tN, q * .31 - uTime * .002).g * .35; c += vec3(.075, .044, .030) * smoothstep(.38, .75, cl) * (1. - h * .55); gl_FragColor = vec4(c, 1.); }` }));
-  dome.renderOrder = -10; sky.add(dome);
+  dome.renderOrder = 6; sky.add(dome);
   tex.skyline.wrapS = THREE.MirroredRepeatWrapping; tex.skyline.repeat.set(4, 1);
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(560, 560, 150, 64, 1, true), new THREE.MeshBasicMaterial({ map: tex.skyline, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: new THREE.Color(.62, .50, .44) }));
   ring.position.y = 68; ring.renderOrder = -9; sky.add(ring);
