@@ -115,7 +115,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .72, 1.05); comp.addPass(bloom); const grade = new ShaderPass(Grade); comp.addPass(grade);
   const refl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), rCam = new THREE.PerspectiveCamera(); rCam.layers.set(0);
   city.U.tRefl.value = refl.texture; let ratio = Math.min(devicePixelRatio || 1, low ? 1 : 1.6);
-  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); if (low) bloom.setSize(w * ratio * .5, h * ratio * .5); const k = (low ? .34 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; };
+  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(ratio, Math.min(devicePixelRatio || 1, 1))); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); if (low) bloom.setSize(w * ratio * .5, h * ratio * .5); const k = (low ? .34 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; };
   addEventListener('resize', size); size();
 
   // mirrored view of the scene for the wet street
@@ -173,18 +173,19 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
     const ex = man.x - duck.x, ez = man.z - duck.z, e = Math.hypot(ex, ez); if (e < .8) { man.x += ex / (e + .01) * (.8 - e); man.z += ez / (e + .01) * (.8 - e); } [man.x, man.z] = keepOut(man.x, man.z, .4); [man.x, man.z] = traffic.collide(man.x, man.z, .3); man.y += (ground(man.x, man.z) - man.y) * Math.min(1, dt * 16);
     man.play(man.v > 2.7 ? 'run' : man.v > .3 ? 'walk' : dance ? 'dance' : 'cross');
   }
+  const LENS = 1.05;                            // the wide fisheye is the game's only lens
   function stepCam(dt) {
     let fov = 58;
     if (!playing) {                             // the title shot, framed like the photograph
       const tall = innerHeight > innerWidth, s = calm ? 0 : Math.sin(T * .22) * .35; eye.set(S0.x + 1.5 + s, 1.72, S0.z + (tall ? 8.0 : 6.9)); aim.set(S0.x + (tall ? .55 : -.95), tall ? .72 : 1.02, S0.z + 2.4); fov = tall ? 58 : 50; cam.position.copy(eye); cam.lookAt(aim); cam.rotateZ(-.05); camInit = false;
     } else {
       if (duck.v > .4 && T - lastDrag > 1.6 && Math.abs(st.mz) + Math.abs(K.KeyW || 0) + Math.abs(K.ArrowUp || 0) > .2) look.yaw = lerpA(look.yaw, duck.r + Math.PI, Math.min(1, dt * (touch ? 1.1 : .55)));
-      const h = 1.52 + duck.y * .6, cy = Math.sin(look.yaw), cz = Math.cos(look.yaw), side = .32, D = (look.dist + Math.min(2.6, crewN * .022) + (dance ? 1.6 : 0)) * (photoOn ? .62 : 1); aim.set(duck.x + cz * side, h, duck.z - cy * side);
+      const h = 1.52 + duck.y * .6, cy = Math.sin(look.yaw), cz = Math.cos(look.yaw), side = .32, D = (look.dist + Math.min(2.6, crewN * .022) + (dance ? 1.6 : 0)) * (.74 - photo * .12); aim.set(duck.x + cz * side, h, duck.z - cy * side);
       let d = D; for (let k = .4; k <= D; k += .2) if (blocked(aim.x + cy * Math.cos(look.pitch) * k, aim.z + cz * Math.cos(look.pitch) * k)) { d = Math.max(.7, k - .25); break; } near0 += (d / D - near0) * Math.min(1, dt * (d / D < near0 ? 18 : 3)); d = D * near0;
       eye.set(aim.x + cy * Math.cos(look.pitch) * d, Math.max(.28, aim.y + Math.sin(look.pitch) * d), aim.z + cz * Math.cos(look.pitch) * d); if (!camInit) { cam.position.copy(eye); camInit = true; } cam.position.lerp(eye, 1 - Math.exp(-dt * 16)); cam.lookAt(aim); fov = 58 + clamp(duck.v - 3, 0, 3) * 2.4;
     }
-    const fish = !playing ? .85 : photo; fov += fish * (playing ? 26 : 10); if (innerWidth < innerHeight) fov += 8; if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * (playing ? Math.min(1, dt * 7) : 1); cam.updateProjectionMatrix(); }
-    grade.uniforms.uFish.value = fish; bulb.intensity = (.16 + fish * .84) * 26 * Math.pow(clamp(Math.hypot(cam.position.x - duck.x, cam.position.z - duck.z), .8, 9) / 6.7, 1.35); cam.updateMatrixWorld(); cam.getWorldDirection(FWD); bulb.position.copy(cam.position).addScaledVector(new THREE.Vector3(0, 1, 0), .18); bulb.target.position.copy(cam.position).addScaledVector(FWD, 5);
+    const fish = !playing ? .85 : LENS; fov += fish * (playing ? 40 : 10); if (innerWidth < innerHeight) fov += 8; if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * (playing ? Math.min(1, dt * 7) : 1); cam.updateProjectionMatrix(); }
+    grade.uniforms.uFish.value = fish; bulb.intensity = (playing ? .42 + photo * .6 : .87) * 26 * Math.pow(clamp(Math.hypot(cam.position.x - duck.x, cam.position.z - duck.z), .8, 9) / 6.7, 1.35); cam.updateMatrixWorld(); cam.getWorldDirection(FWD); bulb.position.copy(cam.position).addScaledVector(new THREE.Vector3(0, 1, 0), .18); bulb.target.position.copy(cam.position).addScaledVector(FWD, 5);
   }
   const AVN = [7, 6, 5, 4, 3, 2], ord = n => String(n), signEl = $('street'), bul = $('bul'); let signKey = '';
   function hud(dt) {
