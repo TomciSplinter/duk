@@ -17,7 +17,6 @@ It is a static site with no build step. Serve the folder and open it:
 | Move | left stick | WASD, Shift to run |
 | Look | drag | mouse |
 | Quack, dance, jump | buttons | Q, F, Space |
-| Change camera angle | View | V |
 | Flash camera | Cam | C |
 
 ## Files

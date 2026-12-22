@@ -51,9 +51,6 @@ h1{margin:0;font-weight:900;font-stretch:62%;font-size:clamp(132px,19vw,270px);l
 #crew{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;align-items:center;gap:9px;background:var(--sign);border-top:3px solid #fff;padding:3px 14px 5px;border-radius:0 0 3px 3px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #crew strong{display:block;font-weight:900;font-stretch:62%;font-size:42px;line-height:1;color:var(--duck);font-variant-numeric:tabular-nums}
 #crew span{font-size:16px;font-weight:700}
-#bV{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 62px);min-height:44px;padding:0 14px;pointer-events:auto;background:var(--sign);border-radius:3px;font-weight:700;font-size:16px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
-#bV b{color:var(--duck)}
-#bV:hover{background:#26262b}
 #crew.pop strong{animation:pop .35s}
 @keyframes pop{40%{transform:scale(1.22)}}
 #keys{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:16px;white-space:nowrap;background:rgba(12,12,14,.72);padding:9px 16px;border-radius:6px;font-size:15px;transition:opacity 1s}
@@ -75,9 +72,8 @@ body:not(.touch) :is(#stick,#pads){display:none}
 <div id="hud" hidden>
   <div id="sign"><b id="bul">7</b><span id="street">7 Av &amp; W 45 St</span></div>
   <div id="crew"><strong id="num">0</strong><span>in the crew</span></div>
-  <button id="bV" aria-label="Change camera angle">View: <b id="vn">Behind</b></button>
   <div id="say" role="status"></div>
-  <div id="keys"><span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Q</b> quack</span><span><b>F</b> dance</span><span><b>Space</b> jump</span><span><b>V</b> view</span><span><b>C</b> flash cam</span></div>
+  <div id="keys"><span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Q</b> quack</span><span><b>F</b> dance</span><span><b>Space</b> jump</span><span><b>C</b> flash cam</span></div>
   <div id="stick"><i></i></div>
   <div id="pads"><button id="bC">Cam</button><button id="bJ">Jump</button><button id="bF">Dance</button><button id="bQ">Quack</button></div>
 </div>
