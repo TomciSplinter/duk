@@ -13,13 +13,17 @@ import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id), q0 = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches; if (touch) document.body.classList.add('touch');
-const tier = self.QC_TIER || (touch || (navigator.deviceMemory || 8) < 4 ? 'low' : 'high'), low = tier === 'low';
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+function chip() { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), s = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return s; } catch { return ''; } }
+// built-in laptop graphics and phones get the light version; add ?q=high or ?q=low to choose
+const weak = s => /Intel|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Basic Render|Vega \d+ |Radeon\(TM\) Graphics|Radeon Graphics/i.test(s) && !/Arc/i.test(s);
+const tier = self.QC_TIER || ({ low: 'low', high: 'high' })[q0.get('q')] || store.get('duk-tier') || (touch || (navigator.deviceMemory || 8) < 4 || weak(chip()) ? 'low' : 'high'), low = tier === 'low';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 installCityLight(tier);
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!self.QC_TEST });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x2a190f, .0062);
 const cam = new THREE.PerspectiveCamera(58, 1, .12, 1400); cam.layers.enable(1); cam.layers.enable(2);
 
@@ -84,7 +88,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   $('go').querySelector('span').textContent = 'Building the city'; await new Promise(r => setTimeout(r, 30));
   ads.push(ticker());
   const city = buildCity(scene, { layers: faces, packs, asphalt, walk, skyline, ads }, tier);
-  const crowd = new Crowd(scene, kinds.map(([near, mid, far]) => ({ near, mid, far })), +q0.get('n') || (low ? 210 : 560), tier);
+  const crowd = new Crowd(scene, kinds.map(([near, mid, far]) => ({ near, mid, far })), +q0.get('n') || (low ? 170 : 560), tier);
   const traffic = new Traffic(scene, [{ near: gCars[0], far: gCars[1] }, { near: gCars[2], far: gCars[3] }], low ? 20 : 40, tier, city.soft);
   crowd.bump = (x, z, r) => traffic.collide(x, z, r);
   const sound = new Sound();
@@ -107,11 +111,11 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2); const BN = 260, blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: blob, color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false }), BN); blobs.frustumCulled = false; blobs.layers.set(1); blobs.renderOrder = 1; scene.add(blobs);
 
   // ---------- targets ----------
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 2 : 4 }), comp = new EffectComposer(renderer, rt);
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 0 : 4 }), comp = new EffectComposer(renderer, rt);
   comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .72, 1.05); comp.addPass(bloom); const grade = new ShaderPass(Grade); comp.addPass(grade);
   const refl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), rCam = new THREE.PerspectiveCamera(); rCam.layers.set(0);
-  city.U.tRefl.value = refl.texture; let ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.6);
-  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); const k = (low ? .42 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; };
+  city.U.tRefl.value = refl.texture; let ratio = Math.min(devicePixelRatio || 1, low ? 1 : 1.6);
+  const size = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); if (low) bloom.setSize(w * ratio * .5, h * ratio * .5); const k = (low ? .34 : .6) * ratio; refl.setSize(Math.max(64, w * k | 0), Math.max(64, h * k | 0)); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uAsp.value = w / h; };
   addEventListener('resize', size); size();
 
   // mirrored view of the scene for the wet street
@@ -121,7 +125,7 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
     city.U.reflMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(rCam.projectionMatrix).multiply(rCam.matrixWorldInverse);
     plane.setFromNormalAndCoplanarPoint(nrm, f3.set(0, .01, 0)).applyMatrix4(rCam.matrixWorldInverse); cp.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant); const pm = rCam.projectionMatrix.elements;
     qv.set((Math.sign(cp.x) + pm[8]) / pm[0], (Math.sign(cp.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]); cp.multiplyScalar(2 / cp.dot(qv)); pm[2] = cp.x; pm[6] = cp.y; pm[10] = cp.z + 1; pm[14] = cp.w;
-    const a = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(refl); renderer.clear(); renderer.render(scene, rCam); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = a;
+    renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(refl); renderer.clear(); renderer.render(scene, rCam); renderer.setRenderTarget(null);
   }
 
   // ---------- input ----------
@@ -199,7 +203,8 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
     for (const c of traffic.cars) if (Math.abs(c.x - duck.x) + Math.abs(c.z - duck.z) < 90) spot(c.x, 0, c.z, c.r, 2.6, 5.9); for (const q of crowd.a) if (Math.abs(q.x - cam.position.x) + Math.abs(q.z - cam.position.z) < 34) spot(q.x, q.y, q.z, 0, .95, .95); blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
     sound.beat(playing && !!dance); if (flashT > 0) flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3.2); if (playing) hud(dt);
   }
-  function draw() { renderer.info.reset(); mirror(); comp.render(); }
+  renderer.shadowMap.autoUpdate = false; let frame = 0;
+  function draw() { renderer.info.reset(); frame++; if (!low || frame % 2) mirror(); renderer.shadowMap.needsUpdate = !low || frame % 2 === 0 || frame < 4; comp.render(); }
 
   // everything shiny reflects the square, photographed once from the middle of the avenue
   sim(1 / 60); city.update(duck.x, duck.z, T, signalPhase(T), true);
@@ -213,10 +218,16 @@ pre.then(async ([faces, packs, asphalt, walk, skyline, ads, kinds, gDuck, gMan, 
   const hot = self.claude?.hot; hot?.snapshot?.(() => ({ x: duck.x, z: duck.z }));
 
   // ---------- the loop, trading resolution for frame rate ----------
-  let prev = 0, acc = 0, cnt = 0, slow = 0;
+  let prev = 0, acc = 0, cnt = 0, drops = 0, warm = 0;
   function loop(ms) {
     const dt = Math.min(.05, (ms - prev) / 1000 || .016); acc += ms - prev; prev = ms; cnt++; sim(dt); draw();
-    if (cnt === 45) { const avg = acc / cnt; if (avg > 25 && avg < 400 && ratio > .55) { ratio = Math.max(.55, ratio * (avg > 38 ? .78 : .88)); size(); slow++; } else if (avg < 14 && ratio < Math.min(devicePixelRatio, low ? 1.25 : 1.6) && slow < 3) { ratio *= 1.1; size(); } cnt = acc = 0; }
+    if (warm < 8) { warm++; cnt = acc = 0; return; }                // the first frames only compile shaders
+    if (cnt >= 30 || acc > 900) {
+      const avg = acc / cnt, top = Math.min(devicePixelRatio || 1, low ? 1 : 1.6), floor = low ? .5 : .7; cnt = acc = 0; if (avg > 1500) return;
+      if (avg > 30 && ratio > floor) { ratio = Math.max(floor, ratio * clamp(Math.sqrt(27 / avg), .6, .93)); size(); drops++; }
+      else if (avg > 45 && !low && ratio <= floor && !q0.get('q')) store.set('duk-tier', 'low');       // next visit starts light
+      else if (avg < 15 && ratio < top && drops < 4) { ratio = Math.min(top, ratio * 1.12); size(); }
+    }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) sound.c?.suspend(); else if (playing) sound.c?.resume(); });
   self.QC = { duck, man, look, crowd, traffic, city, cam, scene, renderer, sim, draw, start, quack, K, THREE, phone, setDance: v => dance = v, setPhoto: v => { photoOn = v; }, set T(v) { T = v; } };

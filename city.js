@@ -250,7 +250,8 @@ export class Swarm {
 }
 
 // ---------- the wet street ----------
-function streetMaterial(tex, U, walk) {
+function streetMaterial(tex, U, walk, low) {
+  const taps = low ? 1 : 3;
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: walk ? .55 : .35 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { tAsp: { value: tex.asphalt }, tWalk: { value: tex.walk }, tNoi: { value: tex.noise } });
@@ -305,7 +306,7 @@ function streetMaterial(tex, U, walk) {
         vec3 V = normalize(cameraPosition - vG); float nv = clamp(V.y, 0., 1.); float fr = .035 + .965 * pow(1. - nv, 4.2);
         vec2 uvR = vR.xy / vR.w + hN * vec2(.55, 1.4) * (.35 + 3. / (3. + vR.w));
         float bl = mix(3.6, .4, pud), st2 = mix(.026, .0035, pud); vec3 rf = vec3(0.); float wS = 0.;
-        for (int i = -3; i <= 3; i++) { float f = float(i), k = exp(-f * f * .14); vec2 o = uvR + vec2((n2.b - .5) * st2 * .5, f * st2);
+        for (int i = -${taps}; i <= ${taps}; i++) { float f = float(i) * ${low ? '2.' : '1.'}, k = exp(-f * f * .14); vec2 o = uvR + vec2((n2.b - .5) * st2 * .5, f * st2);
           rf += min(textureLod(tRefl, clamp(o, .002, .998), bl).rgb, vec3(5.)) * k; wS += k; }
         rf /= wS; float amt = fr * mix(.62 * wet, 1.25, pud) * step(${walk ? '.12' : '-1.'}, vG.y);
         outgoingLight += rf * amt * 1.35; }
@@ -356,8 +357,8 @@ export function buildCity(scene, tex, tier) {
 
   // ---------- ground ----------
   const roadG = new THREE.PlaneGeometry(640, 640, 32, 32); roadG.rotateX(-Math.PI / 2);
-  const road = new THREE.Mesh(roadG, streetMaterial(tex, U, false)); road.receiveShadow = true; road.layers.set(2); scene.add(road);
-  const slabs = new THREE.InstancedMesh(slabGeometry(), streetMaterial(tex, U, true), 64); slabs.receiveShadow = true; slabs.frustumCulled = false; slabs.layers.set(2); scene.add(slabs);
+  const road = new THREE.Mesh(roadG, streetMaterial(tex, U, false, tier === 'low')); road.receiveShadow = true; road.layers.set(2); scene.add(road);
+  const slabs = new THREE.InstancedMesh(slabGeometry(), streetMaterial(tex, U, true, tier === 'low'), 64); slabs.receiveShadow = true; slabs.frustumCulled = false; slabs.layers.set(2); scene.add(slabs);
 
   // ---------- lamp halos and signal lenses ----------
   const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [.08, .55], [.22, .2], [.5, .055], [1, 0]].forEach(([o, a]) => r.addColorStop(o, `rgba(255,255,255,${a})`)); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();

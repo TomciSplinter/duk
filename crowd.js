@@ -48,7 +48,7 @@ const meshOf = g => { let r; g.scene.traverse(o => { if (o.isSkinnedMesh) r = o;
 export class Crowd {
   constructor(scene, kinds, count, tier) {
     this.n = count; this.kinds = kinds.map(k => {
-      const B = bake(k.near), src = B.mesh.material, mat = skinPatch(new THREE.MeshPhysicalMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, roughness: src.roughness, metalness: src.metalness, envMapIntensity: 1.1 }), B.tex, true);
+      const B = bake(k.near), src = B.mesh.material, mat = skinPatch(new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, roughness: src.roughness, metalness: src.metalness, envMapIntensity: 1.1 }), B.tex, true);
       const matLo = skinPatch(new THREE.MeshStandardMaterial({ map: src.map, roughnessMap: src.roughnessMap, roughness: src.roughness, metalness: 0, envMapIntensity: 1 }), B.tex, true);
       const depth = skinPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), B.tex, false);
       const lods = [k.near, k.mid, k.far].map((g, i) => {

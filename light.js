@@ -19,6 +19,9 @@ export const flash = { value: 0 };
 
 export function installCityLight(tier) {
   const lampLoops = tier === 'low' ? 1 : 2;
+  // modest graphics chips get the diffuse part only; the wet street still mirrors the lights themselves
+  const lit = tier === 'low' ? 'reflectedLight.directDiffuse += directLight.color * saturate(dot(geometryNormal, directLight.direction)) * BRDF_Lambert(material.diffuseColor);'
+    : 'RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);';
   THREE.ShaderChunk.common += /* glsl */`
 #ifndef CITY_COMMON
 #define CITY_COMMON
@@ -61,7 +64,7 @@ vec3 cShopCol(float s, float k){
         float cone = smoothstep(.02, .62, ld.y);
         directLight.color = cLampCol(vec2(id + sg * 5., cC[r] * 3. + float(r))) * (118. * win * cone / (l2 + 2.) * (1. - smoothstep(22., 32., l1)));
         directLight.direction = wV * ld; directLight.visible = true;
-        RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+        ${lit}
       }
     }
   }
@@ -73,13 +76,13 @@ vec3 cShopCol(float s, float k){
       float open = smoothstep(${FZ}.0, ${FZ + 3}.0, abs(cL.y)); float sx = sign(cL.x);
       directLight.color = cShopCol(wP.z, sx + cC.x * 2.) * (2.3 * hF * open * exp(-max(da, 0.) * .30));
       directLight.direction = wV * normalize(vec3(sx * max(da, .4), 1.9 - wP.y * .8, 0.)); directLight.visible = true;
-      RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      ${lit}
     }
     if (ds > -.6 && ds < 12.) {
       float open = smoothstep(${FX}.0, ${FX + 3}.0, abs(cL.x)); float sz = sign(cL.y);
       directLight.color = cShopCol(wP.x, sz + cC.y * 2. + 40.) * (1.3 * hF * open * exp(-max(ds, 0.) * .34));
       directLight.direction = wV * normalize(vec3(0., 1.9 - wP.y * .8, sz * max(ds, .4))); directLight.visible = true;
-      RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      ${lit}
     }
   }
   // the giant screens round the square at (0,0)
@@ -92,7 +95,7 @@ vec3 cShopCol(float s, float k){
       vec3 d = lp - vec3(q.x, wP.y, q.y); float l2 = dot(d, d);
       directLight.color = lc * (tsq * 560. / (l2 + 90.));
       directLight.direction = wV * (d / sqrt(l2)); directLight.visible = true;
-      RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      ${lit}
     }
   }
 }
